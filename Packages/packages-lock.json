@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.tetsuverse.gachawhitelabel": {
-      "version": "file:C:/Users/hiromura/Desktop/ProjetosTetsuverse/core-gacha-withelabel",
+      "version": "file:C:/Users/hiromura/Desktop/ProjetosTetsuverse/core-gacha-whitelabel",
       "depth": 0,
       "source": "local",
       "dependencies": {}
