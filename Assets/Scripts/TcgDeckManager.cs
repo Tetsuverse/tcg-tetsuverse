@@ -47,7 +47,7 @@ namespace Tetsuverse.Tcg.Combat
                 }
 
                 // 2. Filtros de Atributos Específicos
-                if (filterRarity.HasValue && card.rarity != filterRarity.Value) return false;
+                if (filterRarity.HasValue && (Rarity)card.meritLevel != filterRarity.Value) return false;
                 if (filterType.HasValue && card.cardType != filterType.Value) return false;
                 if (filterBlessing.HasValue && card.blessing != filterBlessing.Value) return false;
                 if (filterProfession.HasValue && card.profession != filterProfession.Value) return false;

@@ -1,143 +1,114 @@
 using System.Collections.Generic;
-using Tetsuverse.Gacha; // Repo 1
-using Tetsuverse.Tcg.Combat; // Repo 2
+using Tetsuverse.Gacha; // Repo 1 (White Label)
+using Tetsuverse.Tcg.Combat; // Repo 2 (Jogo pessoal)
 using UnityEngine;
 
 public class GameTestController : MonoBehaviour
 {
     private static GachaEngineCore _gachaEngine;
-    private TcgCombatManager _combatManager;
-    private TcgGraveyard _graveyard;
-    private TcgActionResolver _actionResolver;
-    private TcgBattleResolver _battleResolver;
+    private TcgCardDatabase _database;
+    private TcgDeckManager _deckManager;
+    private TcgGachaDupeSystem _dupeSystem;
+
+    // Lista auxiliar para simular o catálogo completo do jogo carregado na memória
+    private List<TcgCardData> _catalogoGlobalCompleto;
 
     private void Awake()
     {
         if (_gachaEngine == null)
             _gachaEngine = new GachaEngineCore();
 
-        // Inicializa o ecossistema completo do TCG
-        _combatManager = new TcgCombatManager();
-        _graveyard = new TcgGraveyard();
-        _actionResolver = new TcgActionResolver(_combatManager, _graveyard);
-        _battleResolver = new TcgBattleResolver(_combatManager);
+        _database = new TcgCardDatabase();
+        _deckManager = new TcgDeckManager(_database, _gachaEngine.Inventory);
+        _dupeSystem = new TcgGachaDupeSystem(_gachaEngine.Inventory, _gachaEngine.Wallet);
+
+        CriarCatalogoDeTeste();
     }
 
     private void Start()
     {
-        Debug.Log("<color=cyan>[Sistema Tetsuverse] Inicializado! Use os comandos do ContextMenu para rodar o duelo.</color>");
+        Debug.Log("<color=cyan>[Sistema Tetsuverse] Menus e Economia prontos para teste! Use o ContextMenu.</color>");
     }
 
-    [ContextMenu("1. Configurar Cenário de Batalha (Seu Exemplo)")]
-    public void SetupScenario()
+    private void CriarCatalogoDeTeste()
     {
-        Debug.Log("<color=orange>[Setup] Montando o cenário tático de testes...</color>");
-
-        // Criando os 3 Avatares do seu exemplo com as setas direcionais específicas
-        TcgCardData avatarEsquerda = new TcgCardData
+        // Corrigido: Agora popula o catálogo usando estritamente o meritLevel alinhado com o motor
+        _catalogoGlobalCompleto = new List<TcgCardData>
         {
-            cardId = "av_left",
-            cardName = "Guerreiro do Vento",
-            cardType = CardType.Avatar,
-            baseAttack = 15,
-            baseDefense = 10,
-            arrows = ArrowDirection.Left // Aponta para a Esquerda
+            new TcgCardData { cardId = "av_slime", cardName = "Slime Veloz", cardType = CardType.Avatar, meritLevel = 1, blessing = Blessing.Wind, profession = Profession.Tricksters },
+            new TcgCardData { cardId = "av_golem", cardName = "Golem Guardião", cardType = CardType.Avatar, meritLevel = 2, blessing = Blessing.Mineral, profession = Profession.Blacksmiths },
+            new TcgCardData { cardId = "av_iara", cardName = "Iara Protetora", cardType = CardType.Avatar, meritLevel = 4, blessing = Blessing.Water, profession = Profession.Artists },
+            new TcgCardData { cardId = "spell_fire", cardName = "Bola de Fogo", cardType = CardType.Auxiliary, meritLevel = 1 }
         };
-
-        TcgCardData avatarMeio = new TcgCardData
-        {
-            cardId = "av_both",
-            cardName = "Mestre Espadachim",
-            cardType = CardType.Avatar,
-            baseAttack = 20,
-            baseDefense = 15,
-            arrows = ArrowDirection.Both // Aponta para Ambos
-        };
-
-        TcgCardData avatarDireita = new TcgCardData
-        {
-            cardId = "av_right",
-            cardName = "Assassino das Sombras",
-            cardType = CardType.Avatar,
-            baseAttack = 25,
-            baseDefense = 10,
-            arrows = ArrowDirection.Left // Aponta para a Esquerda
-        };
-
-        // Invoca os Avatares nos 3 slots do jogador local
-        _combatManager.PlayerField.SummonAvatar(0, avatarEsquerda);
-        _combatManager.PlayerField.SummonAvatar(1, avatarMeio);
-        _combatManager.PlayerField.SummonAvatar(2, avatarDireita);
-
-        // Configurando um campo inimigo defensivo para o teste de colisão
-        // Slot 1 do oponente terá uma muralha de alta defesa
-        TcgCardData defensorInimigo = new TcgCardData
-        {
-            cardId = "opp_golem",
-            cardName = "Golem de Pedra (Inimigo)",
-            cardType = CardType.Avatar,
-            baseAttack = 10,
-            baseDefense = 30 // DEF alta: 30
-        };
-
-        // Vamos criar um campo inimigo temporário para o resolver rodar
-        _combatManager.TurnSystem.InitializeGame(playerStarts: true);
-
-        // Força a transição para a Battle Phase para liberar os ataques no teste
-        _combatManager.TurnSystem.AdvancePhase(); // MainPhase1
-        _combatManager.TurnSystem.AdvancePhase(); // BattlePhase
-
-        Debug.Log("<color=green>[Setup] Cenário pronto! Avatares em campo. Fase atual: BATTLE PHASE.</color>");
     }
 
-    [ContextMenu("2. Ativar Feitiço de Buff na Arena Central")]
-    public void TestMagicActivation()
+    [ContextMenu("1. Simular Gacha (Ganhar 4 Cartas Iguais)")]
+    public void TestGachaDupeSystem()
     {
-        Debug.Log("<color=orange>[Magia] Jogando carta Auxiliar da mão para a Arena Central...</color>");
+        Debug.Log("<color=orange>[Gacha] Abrindo pacotes e testando a regra de 4ª Cópia Repetida...</color>");
 
-        // Cria uma carta Auxiliar de efeito único
-        TcgCardData magiaDeFogo = new TcgCardData
+        if (_catalogoGlobalCompleto == null || _catalogoGlobalCompleto.Count == 0) return;
+
+        TcgCardData cardSorteado = _catalogoGlobalCompleto[0]; // Pega o "Slime Veloz" (Comum)
+
+        // Vamos simular o sorteio dele 4 vezes seguidas no Gacha
+        for (int i = 1; i <= 4; i++)
         {
-            cardId = "spell_buff",
-            cardName = "Fúria Elemental",
-            cardType = CardType.Auxiliary
-        };
-
-        // Configura o efeito dela para dar +15 de Ataque (buff_avatar_attack_turn)
-        magiaDeFogo.effects.Add(new CardEffectData
-        {
-            effectId = "buff_avatar_attack_turn",
-            triggerCondition = "buff_avatar_attack_turn",
-            effectValue = 15
-        });
-
-        // Ativa a magia direcionada ao Slot 0 (Guerreiro do Vento) para ajudá-lo a quebrar as defesas do Golem
-        _actionResolver.ActivateInstantAuxiliary(magiaDeFogo, targetSlotIndex: 0);
-
-        // Verifica se a carta foi de fato parar no Cemitério após o uso
-        Debug.Log($"[Cemitério] Total de cartas na pilha de descarte agora: {_graveyard.Count}");
-    }
-
-    [ContextMenu("3. Executar Carrossel (Iniciar pelo Slot 1)")]
-    public void TestBattleCarousel()
-    {
-        if (_combatManager == null) return;
-
-        // FORÇA O ALINHAMENTO DE FASE: Garante que o motor de turnos esteja na Battle Phase oficialmente
-        while (_combatManager.TurnSystem.CurrentPhase != TcgPhase.BattlePhase)
-        {
-            _combatManager.TurnSystem.AdvancePhase();
+            Debug.Log($"\n[Gacha] Puxada #{i} realizada!");
+            _dupeSystem.ProcessGachaDropWithDupeRule(cardSorteado, out string feedback);
+            Debug.Log(feedback);
         }
 
-        // Cria um campo inimigo simulado com o Golem no Slot 1
-        TcgPlayerField oponenteField = new TcgPlayerField();
-        TcgCardData golem = new TcgCardData { cardId = "opp_golem", cardName = "Golem Inimigo", cardType = CardType.Avatar, baseAttack = 10, baseDefense = 30, meritLevel = 2 };
-        oponenteField.SummonAvatar(1, golem);
-
-        Debug.Log("<color=cyan>[Carrossel] Iniciando a cadeia de ataques a partir do Slot 1 (Meio)...</color>");
-
-        // Dispara a cadeia guiada por setas que você descreveu
-        _battleResolver.ExecuteBattleChain(startingSlot: 1, oponenteField);
+        // Mostra o saldo atual das moedas sazonais de descarte
+        int saldoDustComum = _gachaEngine.Wallet.GetBalance(TcgGachaDupeSystem.CommonDustId);
+        Debug.Log($"<b>[Loja Sazonal] Seu saldo atual de Moeda Especial (Dust_Common): {saldoDustComum}</b>");
     }
 
+    [ContextMenu("2. Testar Filtro de Busca (Mão/Deck)")]
+    public void TestMenuFilters()
+    {
+        Debug.Log("<color=orange>[Menu] Testando motor de busca e filtros do Deckbuilding...</color>");
+
+        // Cenário 1: Pesquisa digitando apenas 1 caractere (Deve ignorar o filtro de nome)
+        Debug.Log("[Filtro] Tentando buscar com o termo 'S' (menos de 2 caracteres)...");
+        var resultadoCurto = _deckManager.FilterCatalog(_catalogoGlobalCompleto, "S", null, null, null, null, null, false);
+        Debug.Log($"[Resultado] Retornou {resultadoCurto.Count} cartas (Filtro de nome ignorado por segurança).");
+
+        // Cenário 2: Pesquisa avançada digitando um nome válido e filtrando por tipo Avatar
+        Debug.Log("[Filtro] Buscando por 'Golem' + Tipo 'Avatar'...");
+        var resultadoAvancado = _deckManager.FilterCatalog(_catalogoGlobalCompleto, "Golem", null, CardType.Avatar, null, null, null, false);
+
+        foreach (var card in resultadoAvancado)
+        {
+            // Corrigido para ler (Rarity)card.meritLevel dinamicamente no log visual
+            Debug.Log($"<color=green>[Encontrado] {card.cardName} | Tipo: {card.cardType} | Raridade: {(Rarity)card.meritLevel}</color>");
+        }
+    }
+
+    [ContextMenu("3. Tentar Salvar Deck de Desejos (Sem Possuir as Cartas)")]
+    public void TestWishlistDeckSave()
+    {
+        Debug.Log("<color=orange>[Deckbuilding] Tentando salvar um baralho com cartas não coletadas...</color>");
+
+        if (_catalogoGlobalCompleto == null || _catalogoGlobalCompleto.Count < 3) return;
+
+        // Monta um deck rápido com a lendária "Iara Protetora" que o jogador não possui no inventário
+        List<TcgCardData> deckDesejado = new List<TcgCardData>();
+        for (int i = 0; i < 40; i++)
+        {
+            deckDesejado.Add(_catalogoGlobalCompleto[2]); // Adiciona 40 cópias da Iara
+        }
+
+        Dictionary<string, CardRestriction> metaRestrictions = new Dictionary<string, CardRestriction>();
+
+        // Tenta salvar o baralho
+        bool sucessoAbsoluto = _deckManager.SaveDeck("Meu Deck Lendário dos Sonhos", deckDesejado, metaRestrictions, out string mensagemAviso);
+
+        if (!sucessoAbsoluto)
+        {
+            // O sistema barrou o uso em batalha, mas salvou na lista de desejos emitindo o aviso
+            Debug.LogWarning(mensagemAviso);
+            Debug.Log("<color=green>[Interface] UI exibiu Pop-up: 'Deck salvo na lista de desejos com restrições de uso!'</color>");
+        }
+    }
 }
