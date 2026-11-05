@@ -14,7 +14,7 @@ namespace Tetsuverse.Tcg.Combat
     public class TcgDeckBuilder
     {
         private const int MinDeckSize = 40; 
-        private const int MaxDeckSize = 60; 
+        private const int MaxDeckSize = 60;
 
         public bool ValidateDeck(List<TcgCardData> cardsInDeck, Dictionary<string, CardRestriction> formatRestrictions, out List<string> outErrors)
         {
