@@ -11,7 +11,7 @@ namespace Tetsuverse.Tcg.Combat
         Banned          // Banida: Proibida (0 cópias)
     }
 
-    public class TcgDeckBuilder
+    public partial class TcgDeckBuilder
     {
         private const int MinDeckSize = 40; 
         private const int MaxDeckSize = 60;

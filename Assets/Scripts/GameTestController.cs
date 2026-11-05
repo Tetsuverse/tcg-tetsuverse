@@ -1,142 +1,143 @@
 using System.Collections.Generic;
-using Tetsuverse.Gacha; // Motor White Label (Repo 1)
-using Tetsuverse.Tcg.Combat; // Lógica do seu Jogo (Repo 2)
+using Tetsuverse.Gacha; // Repo 1
+using Tetsuverse.Tcg.Combat; // Repo 2
 using UnityEngine;
 
 public class GameTestController : MonoBehaviour
 {
-    private const string GoldCurrencyId = "Gold";
-    private const string GemsCurrencyId = "Gems";
-
-    // 1. Instância Global da Engine White Label (Dados/Gacha/Economia)
     private static GachaEngineCore _gachaEngine;
-
-    // 2. Instância do Gerenciador de Combate do seu TCG pessoal
     private TcgCombatManager _combatManager;
+    private TcgGraveyard _graveyard;
+    private TcgActionResolver _actionResolver;
+    private TcgBattleResolver _battleResolver;
 
     private void Awake()
     {
         if (_gachaEngine == null)
             _gachaEngine = new GachaEngineCore();
 
-        // Inicializa o maestro do combate do TCG
+        // Inicializa o ecossistema completo do TCG
         _combatManager = new TcgCombatManager();
+        _graveyard = new TcgGraveyard();
+        _actionResolver = new TcgActionResolver(_combatManager, _graveyard);
+        _battleResolver = new TcgBattleResolver(_combatManager);
     }
 
     private void Start()
     {
-        // Inscreve os logs do console para monitorar a carteira e o inventário
-        _gachaEngine.Wallet.OnCurrencyChanged += (id, bal) => Debug.Log($"[WhiteLabel - Carteira] {id} atualizado para {bal}");
-        _gachaEngine.Inventory.OnInventoryChanged += () => Debug.Log("[WhiteLabel - Inventário] Coleção global de itens mudou.");
-
-        // Dá saldo inicial para o teste
-        _gachaEngine.Wallet.AddCurrency(GoldCurrencyId, 1000);
-        _gachaEngine.Wallet.AddCurrency(GemsCurrencyId, 2000);
-
-        Debug.Log("<color=cyan>[Sistema] Motores prontos! Use os comandos do Inspector (clique nos 3 pontinhos do componente) para testar o ecossistema.</color>");
+        Debug.Log("<color=cyan>[Sistema Tetsuverse] Inicializado! Use os comandos do ContextMenu para rodar o duelo.</color>");
     }
 
-    [ContextMenu("1. Gerar e Validar Deck para o Duelo")]
-    public void TestDeckBuildingAndStart()
+    [ContextMenu("1. Configurar Cenário de Batalha (Seu Exemplo)")]
+    public void SetupScenario()
     {
-        Debug.Log("<color=orange>[TCG] Iniciando processo de montagem de Deck baseado na coleção...</color>");
+        Debug.Log("<color=orange>[Setup] Montando o cenário tático de testes...</color>");
 
-        // Vamos criar uma lista de 40 cartas para simular um deck válido (Regra Oficial: 40 a 60 cartas)
-        List<TcgCardData> meuDeckDeTeste = new List<TcgCardData>();
-
-        // Adiciona 20 cartas de Energia (Regra de Ouro: Energias podem ser ilimitadas no deck)
-        for (int i = 0; i < 10; i++)
+        // Criando os 3 Avatares do seu exemplo com as setas direcionais específicas
+        TcgCardData avatarEsquerda = new TcgCardData
         {
-            var energia = new TcgCardData { cardId = "energy_fire", cardName = "Energia de Fogo", cardType = CardType.Energy };
-            meuDeckDeTeste.Add(energia);
-        }
+            cardId = "av_left",
+            cardName = "Guerreiro do Vento",
+            cardType = CardType.Avatar,
+            baseAttack = 15,
+            baseDefense = 10,
+            arrows = ArrowDirection.Left // Aponta para a Esquerda
+        };
 
-        for (int i = 0; i < 10; i++)
+        TcgCardData avatarMeio = new TcgCardData
         {
-            var energia = new TcgCardData { cardId = "energy_water", cardName = "Energia de Água", cardType = CardType.Energy };
-            meuDeckDeTeste.Add(energia);
-        }
+            cardId = "av_both",
+            cardName = "Mestre Espadachim",
+            cardType = CardType.Avatar,
+            baseAttack = 20,
+            baseDefense = 15,
+            arrows = ArrowDirection.Both // Aponta para Ambos
+        };
 
-        for (int i = 0; i < 10; i++)
+        TcgCardData avatarDireita = new TcgCardData
         {
-            var energia = new TcgCardData { cardId = "energy_earth", cardName = "Energia de Terra", cardType = CardType.Energy };
-            meuDeckDeTeste.Add(energia);
-        }
+            cardId = "av_right",
+            cardName = "Assassino das Sombras",
+            cardType = CardType.Avatar,
+            baseAttack = 25,
+            baseDefense = 10,
+            arrows = ArrowDirection.Left // Aponta para a Esquerda
+        };
 
-        // Adiciona 15 Avatares comuns (Slimes)
-        for (int i = 0; i < 3; i++)
+        // Invoca os Avatares nos 3 slots do jogador local
+        _combatManager.PlayerField.SummonAvatar(0, avatarEsquerda);
+        _combatManager.PlayerField.SummonAvatar(1, avatarMeio);
+        _combatManager.PlayerField.SummonAvatar(2, avatarDireita);
+
+        // Configurando um campo inimigo defensivo para o teste de colisão
+        // Slot 1 do oponente terá uma muralha de alta defesa
+        TcgCardData defensorInimigo = new TcgCardData
         {
-            var slime = new TcgCardData { cardId = "card_slime", cardName = "Slime Guerreiro", cardType = CardType.Avatar, baseAttack = 10, baseDefense = 10 };
-            meuDeckDeTeste.Add(slime);
-        }
+            cardId = "opp_golem",
+            cardName = "Golem de Pedra (Inimigo)",
+            cardType = CardType.Avatar,
+            baseAttack = 10,
+            baseDefense = 30 // DEF alta: 30
+        };
 
-        for (int i = 0; i < 3; i++)
-        {
-            var dragon = new TcgCardData { cardId = "card_dragon", cardName = "Dragão", cardType = CardType.Avatar, baseAttack = 10, baseDefense = 10 };
-            meuDeckDeTeste.Add(dragon);
-        }
+        // Vamos criar um campo inimigo temporário para o resolver rodar
+        _combatManager.TurnSystem.InitializeGame(playerStarts: true);
 
-        for (int i = 0; i < 3; i++)
-        {
-            var chimera = new TcgCardData { cardId = "card_chimera", cardName = "Chimera", cardType = CardType.Avatar, baseAttack = 10, baseDefense = 10 };
-            meuDeckDeTeste.Add(chimera);
-        }
+        // Força a transição para a Battle Phase para liberar os ataques no teste
+        _combatManager.TurnSystem.AdvancePhase(); // MainPhase1
+        _combatManager.TurnSystem.AdvancePhase(); // BattlePhase
 
-        // Adiciona 5 Guardiões raros (Cavaleiros)
-        for (int i = 0; i < 3; i++)
-        {
-            var cavaleiro = new TcgCardData { cardId = "card_knight", cardName = "Cavaleiro de Prata", cardType = CardType.Guardian, baseAttack = 30, baseDefense = 40 };
-            meuDeckDeTeste.Add(cavaleiro);
-        }
-
-        // Cria a lista de restrições vazia por enquanto (sem banidas no teste rápido)
-        Dictionary<string, CardRestriction> restricoesMeta = new Dictionary<string, CardRestriction>();
-
-        // Instancia o validador de baralhos que programamos
-        TcgDeckBuilder validador = new TcgDeckBuilder();
-        
-        if (validador.ValidateDeck(meuDeckDeTeste, restricoesMeta, out List<string> erros))
-        {
-            Debug.Log("<color=green>[DeckBuilder] BARALHO VÁLIDO! Iniciando o duelo e gerando mão inicial...</color>");
-            
-            // Dá o pontapé inicial no duelo! O manager vai embaralhar e dar 5 cartas aleatórias
-            _combatManager.StartDuel(meuDeckDeTeste);
-
-            // Printa as 5 cartas que vieram na sua mão para provar o aleatório
-            Debug.Log($"<b>[Mão Inicial] Você começou com {_combatManager.PlayerHand.Count} cartas na mão:</b>");
-            foreach (var card in _combatManager.PlayerHand.Cards)
-            {
-                Debug.Log($"- Card Sacado: {card.cardName} ({card.cardType})");
-            }
-        }
-        else
-        {
-            Debug.LogError("[DeckBuilder] Erro de validação do baralho!");
-            foreach (var erro in erros) Debug.LogError($"- {erro}");
-        }
+        Debug.Log("<color=green>[Setup] Cenário pronto! Avatares em campo. Fase atual: BATTLE PHASE.</color>");
     }
 
-    [ContextMenu("2. Avançar Fase do Turno")]
-    public void TestAdvancePhase()
+    [ContextMenu("2. Ativar Feitiço de Buff na Arena Central")]
+    public void TestMagicActivation()
     {
-        if (_combatManager == null || _combatManager.IsGameOver)
+        Debug.Log("<color=orange>[Magia] Jogando carta Auxiliar da mão para a Arena Central...</color>");
+
+        // Cria uma carta Auxiliar de efeito único
+        TcgCardData magiaDeFogo = new TcgCardData
         {
-            Debug.LogWarning("[Combate] O jogo não foi iniciado ou já terminou!");
-            return;
+            cardId = "spell_buff",
+            cardName = "Fúria Elemental",
+            cardType = CardType.Auxiliary
+        };
+
+        // Configura o efeito dela para dar +15 de Ataque (buff_avatar_attack_turn)
+        magiaDeFogo.effects.Add(new CardEffectData
+        {
+            effectId = "buff_avatar_attack_turn",
+            triggerCondition = "buff_avatar_attack_turn",
+            effectValue = 15
+        });
+
+        // Ativa a magia direcionada ao Slot 0 (Guerreiro do Vento) para ajudá-lo a quebrar as defesas do Golem
+        _actionResolver.ActivateInstantAuxiliary(magiaDeFogo, targetSlotIndex: 0);
+
+        // Verifica se a carta foi de fato parar no Cemitério após o uso
+        Debug.Log($"[Cemitério] Total de cartas na pilha de descarte agora: {_graveyard.Count}");
+    }
+
+    [ContextMenu("3. Executar Carrossel (Iniciar pelo Slot 1)")]
+    public void TestBattleCarousel()
+    {
+        if (_combatManager == null) return;
+
+        // FORÇA O ALINHAMENTO DE FASE: Garante que o motor de turnos esteja na Battle Phase oficialmente
+        while (_combatManager.TurnSystem.CurrentPhase != TcgPhase.BattlePhase)
+        {
+            _combatManager.TurnSystem.AdvancePhase();
         }
 
-        // Avança deterministicamente para a próxima das 5 fases oficiais
-        _combatManager.TurnSystem.AdvancePhase();
+        // Cria um campo inimigo simulado com o Golem no Slot 1
+        TcgPlayerField oponenteField = new TcgPlayerField();
+        TcgCardData golem = new TcgCardData { cardId = "opp_golem", cardName = "Golem Inimigo", cardType = CardType.Avatar, baseAttack = 10, baseDefense = 30, meritLevel = 2 };
+        oponenteField.SummonAvatar(1, golem);
+
+        Debug.Log("<color=cyan>[Carrossel] Iniciando a cadeia de ataques a partir do Slot 1 (Meio)...</color>");
+
+        // Dispara a cadeia guiada por setas que você descreveu
+        _battleResolver.ExecuteBattleChain(startingSlot: 1, oponenteField);
     }
 
-    [ContextMenu("3. Simular Ganho de Pontos de Mérito (+5)")]
-    public void TestAddMeritPoints()
-    {
-        if (_combatManager == null || _combatManager.IsGameOver) return;
-
-        Debug.Log("[Combate] Você derrotou um Avatar inimigo de Alto Nível! Atribuindo +5 Pontos de Mérito...");
-        
-        // Adiciona 5 pontos ao jogador. Se chegar a 20, a vitória é declarada na hora!
-        _combatManager.RewardMeritPoints(5, isForPlayer: true);
-    }
 }
