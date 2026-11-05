@@ -1,0 +1,70 @@
+[
+    {
+      "cardId": "aggro_slime",
+      "cardName": "Slime Veloz",
+      "cardType": 0,
+      "meritLevel": 1,
+      "isLimited": false,
+      "baseAttack": 15,
+      "baseDefense": 5,
+      "baseVelocity": 40,
+      "arrows": 1,
+      "profession": 3,
+      "blessing": 5,
+      "guardianPath": 0,
+      "effects": []
+    },
+    {
+      "cardId": "control_golem",
+      "cardName": "Golem de Mineral",
+      "cardType": 0,
+      "meritLevel": 2,
+      "isLimited": false,
+      "baseAttack": 10,
+      "baseDefense": 30,
+      "baseVelocity": 10,
+      "arrows": 2,
+      "profession": 2,
+      "blessing": 11,
+      "guardianPath": 0,
+      "effects": []
+    },
+    {
+      "cardId": "combo_aux_energy",
+      "cardName": "Aceleração Elemental",
+      "cardType": 5,
+      "meritLevel": 3,
+      "isLimited": false,
+      "baseAttack": 0,
+      "baseDefense": 0,
+      "baseVelocity": 0,
+      "arrows": 0,
+      "profession": 0,
+      "blessing": 0,
+      "guardianPath": 0,
+      "effects": [
+        {
+          "effectId": "triple_energy_drop",
+          "triggerCondition": "ModifyMaxEnergyPerTurn",
+          "effectValue": 3,
+          "description": "Permite baixar até 3 energias da mão nesta rodada."
+        }
+      ]
+    },
+    {
+      "cardId": "energy_fire",
+      "cardName": "Energia de Fogo Básica",
+      "cardType": 3,
+      "meritLevel": 1,
+      "isLimited": false,
+      "baseAttack": 0,
+      "baseDefense": 0,
+      "baseVelocity": 0,
+      "arrows": 0,
+      "profession": 0,
+      "blessing": 1,
+      "guardianPath": 0,
+      "effects": []
+    }
+  ]
+  
