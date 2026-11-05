@@ -27,7 +27,7 @@ namespace Tetsuverse.Tcg.Combat
             }
 
             TcgPlayerField myField = _combatManager.PlayerField;
-            
+
             // Regra de Vantagem Numérica: Limite de ataques é igual aos Avatares vivos (Seção 5.1)
             int totalAttacksAllowed = 0;
             for (int i = 0; i < 3; i++)
@@ -45,7 +45,7 @@ namespace Tetsuverse.Tcg.Combat
             {
                 // Busca o próximo aliado vivo se o slot atual estiver vazio (Mecânica de Salto - Seção 5.2)
                 currentSlot = FindNextLivingAvatarSlot(myField, currentSlot);
-                
+
                 if (currentSlot == -1)
                 {
                     Debug.Log("[Combate] Não há mais Avatares vivos para continuar a cadeia.");
@@ -92,29 +92,26 @@ namespace Tetsuverse.Tcg.Combat
             FieldSlot defenderSlot = opponentField.Slots[targetIndex];
             TcgCardData defender = defenderSlot.avatarCard;
 
-            Debug.Log($"[Arena Principal] Conflito matemático: {attacker.cardName} (ATK: {attacker.baseAttack}) VS {defender.cardName} (DEF: {defender.baseDefense})");
+            // ATUALIZAÇÃO CRUCIAL: Agora lemos o CurrentAttack e CurrentDefense (Status Dinâmicos com Equipamentos/Buffs!)
+            Debug.Log($"[Arena Principal] Conflito matemático: {attacker.cardName} (ATK Real: {attacker.CurrentAttack}) VS {defender.cardName} (DEF Real: {defender.CurrentDefense})");
 
-            // Sucesso do Atacante (Seção 5.2)
-            if (attacker.baseAttack >= defender.baseDefense)
+            if (attacker.CurrentAttack >= defender.CurrentDefense)
             {
                 Debug.Log($"<color=green>[Sucesso] '{defender.cardName}' foi destruído! Ganho de +{defender.meritLevel} pontos de Mérito.</color>");
-                
-                // Concede pontos de mérito baseados no valor do card eliminado (Seção 7.1)
+
                 _combatManager.RewardMeritPoints(defender.meritLevel, isForPlayer: true);
-                
-                // Remove o defensor e aplica o Vínculo Vital limpando seu Guardião (Seção 2.1)
-                defenderSlot.ClearSlot(); 
-                return true; // Cadeia continua normalmente
+
+                // Se o Avatar defensor tinha equipamentos acoplados, eles também vão para o cemitério junto com ele
+                defenderSlot.ClearSlot();
+                return true;
             }
-            // Quebra de Cadeia por Contra-Ataque (Seção 5.2)
             else
             {
                 Debug.Log($"<color=red>[CONTRA-ATAQUE] Defesa intransponível! '{defender.cardName}' contra-atacou e DESTRUIU '{attacker.cardName}'.</color>");
-                
-                // O atacante morre e seu slot é limpo junto com seu guardião
+
                 _combatManager.PlayerField.Slots[attackerIndex].ClearSlot();
-                
-                return false; // Retorna falso para abortar a cadeia imediatamente!
+
+                return false;
             }
         }
 
