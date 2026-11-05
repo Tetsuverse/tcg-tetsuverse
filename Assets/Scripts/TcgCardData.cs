@@ -11,7 +11,7 @@ namespace Tetsuverse.Tcg.Combat
         Equipment,
         Energy,
         Terrain,
-        Auxiliary 
+        Auxiliary
     }
 
     public enum Profession
@@ -29,7 +29,7 @@ namespace Tetsuverse.Tcg.Combat
         None, Dragon, Triton, Pegasus, Oroboros, Phoenix, Fenrir, Raiju, Leviathan, Behemoth, Yggdrasil, Golem, Kitsune
     }
 
-    [Flags] 
+    [Flags]
     public enum ArrowDirection
     {
         None = 0,
@@ -44,13 +44,13 @@ namespace Tetsuverse.Tcg.Combat
         public string cardId;
         public string cardName;
         public CardType cardType;
-        public int meritLevel; 
-        public bool isLimited; 
+        public int meritLevel;
+        public bool isLimited;
 
         // Atributos de Base (Originais da carta, nunca mudam)
         public int baseAttack;
         public int baseDefense;
-        public int baseVelocity; 
+        public int baseVelocity;
         public ArrowDirection arrows;
 
         public Profession profession;
@@ -70,9 +70,9 @@ namespace Tetsuverse.Tcg.Combat
             get
             {
                 int total = baseAttack;
-                // 1. Soma bônus de equipamentos anexados
+                // 1. Soma bônus de cartas auxiliares/equipamentos vinculados nos slots de suporte
                 foreach (var eq in attachedEquipments) total += eq.baseAttack;
-                // 2. Soma modificadores temporários/efeitos ativos
+                // 2. Soma modificadores temporários de feitiços ativos
                 foreach (var mod in temporaryModifiers) total += mod.attackBonus;
                 return total;
             }
@@ -132,10 +132,10 @@ namespace Tetsuverse.Tcg.Combat
     [Serializable]
     public class CardEffectData
     {
-        public string effectId;       
-        public string triggerCondition; 
-        public int effectValue;        
-        public string description;     
+        public string effectId;
+        public string triggerCondition;
+        public int effectValue;
+        public string description;
     }
 
     [Serializable]

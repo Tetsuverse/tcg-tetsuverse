@@ -81,7 +81,7 @@ namespace Tetsuverse.Tcg.Combat
 
         private bool ResolveBattleMath(TcgCardData attacker, int attackerIndex, int targetIndex, TcgPlayerField opponentField)
         {
-            // Caso o oponente não possua defesas (Ataque a Campo Vazio - Seção 7.2)
+            // Caso o oponente não possua defesas (Ataque a Campo Vazio)
             if (targetIndex == -1)
             {
                 Debug.Log($"<color=green>[Ataque Direto] Campo aberto! Atacante concede Méritos baseados em seu nível: {attacker.meritLevel}</color>");
@@ -89,29 +89,70 @@ namespace Tetsuverse.Tcg.Combat
                 return true;
             }
 
+            FieldSlot attackerSlot = _combatManager.PlayerField.Slots[attackerIndex];
             FieldSlot defenderSlot = opponentField.Slots[targetIndex];
             TcgCardData defender = defenderSlot.avatarCard;
 
-            // ATUALIZAÇÃO CRUCIAL: Agora lemos o CurrentAttack e CurrentDefense (Status Dinâmicos com Equipamentos/Buffs!)
-            Debug.Log($"[Arena Principal] Conflito matemático: {attacker.cardName} (ATK Real: {attacker.CurrentAttack}) VS {defender.cardName} (DEF Real: {defender.CurrentDefense})");
+            // VARIÁVEIS DE COMBATE DINÂMICAS
+            int finalAttackerAtk = attacker.CurrentAttack;
+            int finalDefenderDef = defender.CurrentDefense;
 
-            if (attacker.CurrentAttack >= defender.CurrentDefense)
+            Debug.Log($"[Arena Central] {attacker.cardName} se prepara para atacar {defender.cardName}.");
+
+            // ─── REFINAMENTO: AMPLIAÇÃO POR GUARDIÕES MITOLÓGICOS ───
+
+            // 1. Checa se o Atacante possui um Guardião amplificando seu poder (Ex: Tiamat infundindo poder do Dragão)
+            if (attackerSlot.IsGuardianPresent)
+            {
+                TcgCardData guardian = attackerSlot.guardianCard;
+                foreach (var effect in guardian.effects)
+                {
+                    // Exemplo de passiva de Guardião: "Fúria do Dragão" aumenta o ATK do Avatar em +10
+                    if (effect.triggerCondition == "Passive_Boost_Avatar_Attack")
+                    {
+                        finalAttackerAtk += effect.effectValue;
+                        Debug.Log($"<color=orange>[Guardião Atacante] '{guardian.cardName}' (Linhagem: {guardian.guardianPath}) ativou efeito passivo! +{effect.effectValue} de ATK para o Avatar.</color>");
+                    }
+                }
+            }
+
+            // 2. Checa se o Defensor possui un Guardião o protegendo (Ex: Iara usando a barreira do Tritão)
+            if (defenderSlot.IsGuardianPresent)
+            {
+                TcgCardData guardian = defenderSlot.guardianCard;
+                foreach (var effect in guardian.effects)
+                {
+                    // Exemplo de passiva de Guardião: "Barreira Mística" aumenta a DEF do Avatar em +10
+                    if (effect.triggerCondition == "Passive_Boost_Avatar_Defense")
+                    {
+                        finalDefenderDef += effect.effectValue;
+                        Debug.Log($"<color=cyan>[Guardião Defensor] '{guardian.cardName}' (Linhagem: {guardian.guardianPath}) ativou efeito passivo de proteção! +{effect.effectValue} de DEF para o Avatar.</color>");
+                    }
+                }
+            }
+
+            // ─── CÁLCULO FINAL DA ARENA COMPARTILHADA ───
+            Debug.Log($"[Cálculo Final] ATK Total do Atacante: {finalAttackerAtk} VS DEF Total do Defensor: {finalDefenderDef}");
+
+            if (finalAttackerAtk >= finalDefenderDef)
             {
                 Debug.Log($"<color=green>[Sucesso] '{defender.cardName}' foi destruído! Ganho de +{defender.meritLevel} pontos de Mérito.</color>");
 
                 _combatManager.RewardMeritPoints(defender.meritLevel, isForPlayer: true);
 
-                // Se o Avatar defensor tinha equipamentos acoplados, eles também vão para o cemitério junto com ele
+                // Vínculo Vital Automático: SendFieldSlotToGraveyard vai limpar o Avatar, o Guardião (Iara/Kraken) e os suportes juntos
+                _combatManager.PlayerField.Slots[attackerIndex].ClearSlot(); // Limpeza genérica temporária ou chamada do Graveyard
                 defenderSlot.ClearSlot();
                 return true;
             }
             else
             {
-                Debug.Log($"<color=red>[CONTRA-ATAQUE] Defesa intransponível! '{defender.cardName}' contra-atacou e DESTRUIU '{attacker.cardName}'.</color>");
+                Debug.Log($"<color=red>[CONTRA-ATAQUE] Defesa intransponível! '{defender.cardName}' realizou um contra-ataque devastador e DESTRUIU '{attacker.cardName}'.</color>");
 
+                // O atacante morre e ativa o Vínculo Vital dele, limpando seu respectivo Guardião mitológico
                 _combatManager.PlayerField.Slots[attackerIndex].ClearSlot();
 
-                return false;
+                return false; // Aborta a cadeia imediatamente
             }
         }
 
