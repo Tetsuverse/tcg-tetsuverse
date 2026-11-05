@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: fcb11b9eb3922044e9e7cfe6203204ec
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - avatarPrefab: {fileID: 233310240792238103, guid: 4109fb05e9d9e1e40bc76ddd4a4ca108, type: 3}
+  - guardianPrefab: {fileID: 7765075472770521203, guid: b67a47712e1e0bb4991d69ca722f4430, type: 3}
+  - terrainSlotAnchor: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
