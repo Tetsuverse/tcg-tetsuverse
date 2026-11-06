@@ -6,18 +6,23 @@ namespace Tetsuverse.Tcg.UI
 {
     public class TcgBoardUI : MonoBehaviour
     {
-        [Header("Configuração de Prefabs")]
+        [Header("Configuração de Prefabs (Front-end)")]
         [SerializeField] private GameObject cardVisualPrefab; // O cartão físico 3D que fica deitado no chão
-        [SerializeField] private List<GameObject> monsterPrefabs; // Lista de monstros 3D holográficos
+        [SerializeField] private List<GameObject> avatar3DModelsPrefabs; // Modelos 3D tridimensionais dos Avatares (Hologramas)
 
         [Header("Âncoras de Posição do Tabuleiro Isométrico")]
         [SerializeField] private Transform[] playerAvatarSlotsAnchors = new Transform[3];
 
+        // Dicionários para rastrear o que está instanciado em cada slot no frame atual
         private readonly Dictionary<int, GameObject> _instantiatedCards = new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, GameObject> _instantiatedMonsters = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, GameObject> _instantiatedAvatars3D = new Dictionary<int, GameObject>();
 
+        /// <summary>
+        /// Vincula o tabuleiro visual para ouvir as atualizações lógicas do campo.
+        /// </summary>
         public void SetupBoard(TcgPlayerField playerField)
         {
+            if (playerField == null) return;
             playerField.OnSlotUpdated += HandleSlotUpdated;
         }
 
@@ -32,67 +37,92 @@ namespace Tetsuverse.Tcg.UI
                 }
                 else
                 {
-                    // REGRA 3: Invoca o cartão deitado no chão do pedestal isométrico
-                    SpawnCardAndMonster(slotIndex, card);
+                    // REGRA 3: Invoca o cartão deitado no chão do pedestal isométrico e projeta o holograma
+                    SpawnCardAndAvatar3D(slotIndex, card);
                 }
             }
         }
 
-        private void SpawnCardAndMonster(int slotIndex, TcgCardData card)
+        private void SpawnCardAndAvatar3D(int slotIndex, TcgCardData card)
         {
+            if (slotIndex < 0 || slotIndex >= playerAvatarSlotsAnchors.Length) return;
+
             ClearSlotVisual(slotIndex);
 
             Transform anchor = playerAvatarSlotsAnchors[slotIndex];
             if (anchor == null || cardVisualPrefab == null) return;
 
-            // 1. Instancia o cartão deitado horizontalmente no pedestal (X: 90 para deitar no chão)
+            // 1. Instancia o cartão deitado horizontalmente no pedestal (X: 90 para deitar na mesa)
             Quaternion flatRotation = anchor.rotation * Quaternion.Euler(90, 0, 0);
             GameObject cardVisual = Instantiate(cardVisualPrefab, anchor.position, flatRotation, anchor);
             _instantiatedCards[slotIndex] = cardVisual;
 
-            // Alimenta o visor do cartão com os números de ATK/DEF visíveis no chão do tabuleiro
+            // Alimenta o visor do cartão com os números de ATK/DEF dinâmicos visíveis no chão do tabuleiro
             var view = cardVisual.GetComponent<TcgCardView>();
             if (view != null) view.BindCardData(card);
 
-            // 2. Projeta o holograma do monstro 3D flutuando logo acima da carta
-            GameObject monsterPrefab = monsterPrefabs.Find(p => p.name == card.cardId);
-            if (monsterPrefab != null)
+            // 2. Projeta a representação holográfica 3D do Avatar flutuando logo acima da carta
+            GameObject avatarPrefab = avatar3DModelsPrefabs.Find(p => p.name == card.cardId);
+            if (avatarPrefab != null)
             {
-                Vector3 monsterSpawnPos = anchor.position + new Vector3(0, 0.4f, 0); // Flutua um pouco acima da carta
-                GameObject monsterVisual = Instantiate(monsterPrefab, monsterSpawnPos, anchor.rotation, anchor);
-                _instantiatedMonsters[slotIndex] = monsterVisual;
+                Vector3 avatarSpawnPos = anchor.position + new Vector3(0, 0.4f, 0); // Flutua logo acima do cartão físico
+                GameObject avatarVisual = Instantiate(avatarPrefab, avatarSpawnPos, anchor.rotation, anchor);
+                _instantiatedAvatars3D[slotIndex] = avatarVisual;
                 
-                // Efeito rápido de escala ao surgir (Estilo ZZZ)
-                monsterVisual.transform.localScale = Vector3.zero;
-                LeanTween.scale(monsterVisual, Vector3.one, 0.25f).setEaseOutBack(); // Se tiver LeanTween, ou faça via Lerp
+                // Animação nativa de surgimento por escala (Estilo ZZZ) sem depender de LeanTween externo
+                avatarVisual.transform.localScale = Vector3.zero;
+                StartCoroutine(AnimateAvatarEntrance(avatarVisual.transform));
             }
+        }
+
+        private System.Collections.IEnumerator AnimateAvatarEntrance(Transform targetTransform)
+        {
+            float elapsed = 0f;
+            float duration = 0.25f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                if (targetTransform != null)
+                {
+                    targetTransform.localScale = Vector3.Lerp(Vector3.zero, Vector3.one, elapsed / duration);
+                }
+                yield return null;
+            }
+            if (targetTransform != null) targetTransform.localScale = Vector3.one;
         }
 
         private void ExecuteDestructionVfx(int slotIndex)
         {
-            // REGRA 5: Efeito de explosão de partículas rápido (Sem enrolação para não cansar o player)
-            if (_instantiatedMonsters.TryGetValue(slotIndex, out GameObject monster))
+            // REGRA 5: Efeito de desintegração/limpeza rápido das referências físicas para a pilha de descarte
+            if (_instantiatedAvatars3D.TryGetValue(slotIndex, out GameObject avatarVisual))
             {
-                if (monster != null)
-                {
-                    // Simula sumiço rápido por fumaça/escala antes de deletar da cena
-                    Destroy(monster);
-                }
+                if (avatarVisual != null) Destroy(avatarVisual);
             }
-            if (_instantiatedCards.TryGetValue(slotIndex, out GameObject card))
+            if (_instantiatedCards.TryGetValue(slotIndex, out GameObject cardVisual))
             {
-                if (card != null) Destroy(card);
+                if (cardVisual != null) Destroy(cardVisual);
             }
 
-            _instantiatedMonsters.Remove(slotIndex);
+            _instantiatedAvatars3D.Remove(slotIndex);
             _instantiatedCards.Remove(slotIndex);
-            Debug.Log($"[Visual ➔ Cemitério] Slot {slotIndex} desintegrado e limpo fisicamente da cena.");
+            
+            Debug.Log($"[Visual ➔ Cemitério] Avatar e card do Slot {slotIndex} foram removidos da cena do duelo.");
         }
 
         private void ClearSlotVisual(int slotIndex)
         {
             if (_instantiatedCards.TryGetValue(slotIndex, out GameObject c)) if (c != null) Destroy(c);
-            if (_instantiatedMonsters.TryGetValue(slotIndex, out GameObject m)) if (m != null) Destroy(m);
+            if (_instantiatedAvatars3D.TryGetValue(slotIndex, out GameObject a)) if (a != null) Destroy(a);
+            
+            _instantiatedCards.Remove(slotIndex);
+            _instantiatedAvatars3D.Remove(slotIndex);
+        }
+
+        private void OnDestroy()
+        {
+            // Evita memory leaks limpando referências se o objeto sumir
+            _instantiatedCards.Clear();
+            _instantiatedAvatars3D.Clear();
         }
     }
 }
