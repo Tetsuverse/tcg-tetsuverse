@@ -1,16 +1,20 @@
 using System.Collections.Generic;
 using Tetsuverse.Gacha; // Repo 1 (White Label)
 using Tetsuverse.Tcg.Combat; // Repo 2 (Jogo pessoal)
+using Tetsuverse.Tcg.UI; // Sistema de interface do tabuleiro
 using UnityEngine;
 
 public class GameTestController : MonoBehaviour
 {
     private static GachaEngineCore _gachaEngine;
+    private TcgCombatManager _combatManager;
     private TcgCardDatabase _database;
     private TcgDeckManager _deckManager;
-    private TcgGachaDupeSystem _dupeSystem;
 
-    // Lista auxiliar para simular o catálogo completo do jogo carregado na memória
+    [Header("Conexão com a Interface do Tabuleiro")]
+    [SerializeField] private TcgBoardUI boardUI;
+
+    // Lista oficial de cartas registradas na memória para o teste
     private List<TcgCardData> _catalogoGlobalCompleto;
 
     private void Awake()
@@ -20,95 +24,93 @@ public class GameTestController : MonoBehaviour
 
         _database = new TcgCardDatabase();
         _deckManager = new TcgDeckManager(_database, _gachaEngine.Inventory);
-        _dupeSystem = new TcgGachaDupeSystem(_gachaEngine.Inventory, _gachaEngine.Wallet);
+        _combatManager = new TcgCombatManager();
 
-        CriarCatalogoDeTeste();
+        InicializarBancoDeDadosLocal();
     }
 
     private void Start()
     {
-        Debug.Log("<color=cyan>[Sistema Tetsuverse] Menus e Economia prontos para teste! Use o ContextMenu.</color>");
+        if (boardUI == null)
+        {
+            boardUI = FindFirstObjectByType<TcgBoardUI>();
+            if (boardUI == null)
+            {
+                Debug.LogWarning("[Aviso] Nenhum script TcgBoardUI foi encontrado na cena. Arraste-o no Inspector!");
+            }
+        }
+
+        Debug.Log("<color=cyan>[Sistema Tetsuverse] Motores Visual e Lógico integrados! Use o ContextMenu.</color>");
     }
 
-    private void CriarCatalogoDeTeste()
+    private void InicializarBancoDeDadosLocal()
     {
-        // Corrigido: Agora popula o catálogo usando estritamente o meritLevel alinhado com o motor
+        // 1. Instancia e define as estruturas brutas dos cards oficiais
         _catalogoGlobalCompleto = new List<TcgCardData>
         {
-            new TcgCardData { cardId = "av_slime", cardName = "Slime Veloz", cardType = CardType.Avatar, meritLevel = 1, blessing = Blessing.Wind, profession = Profession.Tricksters },
-            new TcgCardData { cardId = "av_golem", cardName = "Golem Guardião", cardType = CardType.Avatar, meritLevel = 2, blessing = Blessing.Mineral, profession = Profession.Blacksmiths },
-            new TcgCardData { cardId = "av_iara", cardName = "Iara Protetora", cardType = CardType.Avatar, meritLevel = 4, blessing = Blessing.Water, profession = Profession.Artists },
-            new TcgCardData { cardId = "spell_fire", cardName = "Bola de Fogo", cardType = CardType.Auxiliary, meritLevel = 1 }
+            new TcgCardData { cardId = "av_slime", cardName = "Slime Veloz", cardType = CardType.Avatar, meritLevel = 1, baseAttack = 15, baseDefense = 5, baseVelocity = 40, blessing = Blessing.Wind, profession = Profession.Tricksters },
+            new TcgCardData { cardId = "av_golem", cardName = "Golem Guardião", cardType = CardType.Avatar, meritLevel = 2, baseAttack = 10, baseDefense = 30, baseVelocity = 10, blessing = Blessing.Mineral, profession = Profession.Blacksmiths },
+            new TcgCardData { cardId = "av_iara", cardName = "Iara Protetora", cardType = CardType.Avatar, meritLevel = 4, baseAttack = 35, baseDefense = 20, baseVelocity = 25, blessing = Blessing.Water, profession = Profession.Artists }
         };
+
+        // 2. Transforma a lista de dados estruturados em uma string JSON limpa para injetar no motor da base de dados
+        string jsonWrapper = "{\"cards\":" + Newtonsoft.Json.JsonConvert.SerializeObject(_catalogoGlobalCompleto) + "}";
+        
+        // Remove a casca do objeto para bater exatamente com a formatação exigida pelo wrapper do TcgCardDatabase
+        int startIndex = jsonWrapper.IndexOf("[");
+        int endIndex = jsonWrapper.LastIndexOf("]");
+        string jsonFinal = jsonWrapper.Substring(startIndex, endIndex - startIndex + 1);
+
+        _database.LoadCatalogFromJson(jsonFinal);
     }
 
-    [ContextMenu("1. Simular Gacha (Ganhar 4 Cartas Iguais)")]
-    public void TestGachaDupeSystem()
+    [ContextMenu("1. Validar Deck e Inicializar Tabuleiro 3D")]
+    public void TestVisualMatchSetup()
     {
-        Debug.Log("<color=orange>[Gacha] Abrindo pacotes e testando a regra de 4ª Cópia Repetida...</color>");
-
-        if (_catalogoGlobalCompleto == null || _catalogoGlobalCompleto.Count == 0) return;
-
-        TcgCardData cardSorteado = _catalogoGlobalCompleto[0]; // Pega o "Slime Veloz" (Comum)
-
-        // Vamos simular o sorteio dele 4 vezes seguidas no Gacha
-        for (int i = 1; i <= 4; i++)
+        if (boardUI == null)
         {
-            Debug.Log($"\n[Gacha] Puxada #{i} realizada!");
-            _dupeSystem.ProcessGachaDropWithDupeRule(cardSorteado, out string feedback);
-            Debug.Log(feedback);
+            Debug.LogError("[Erro] Você precisa arrastar o componente TcgBoardUI no Inspector deste script!");
+            return;
         }
 
-        // Mostra o saldo atual das moedas sazonais de descarte
-        int saldoDustComum = _gachaEngine.Wallet.GetBalance(TcgGachaDupeSystem.CommonDustId);
-        Debug.Log($"<b>[Loja Sazonal] Seu saldo atual de Moeda Especial (Dust_Common): {saldoDustComum}</b>");
-    }
+        Debug.Log("<color=orange>[Duelo] Montando um baralho válido de 40 cartas para o teste visual...</color>");
 
-    [ContextMenu("2. Testar Filtro de Busca (Mão/Deck)")]
-    public void TestMenuFilters()
-    {
-        Debug.Log("<color=orange>[Menu] Testando motor de busca e filtros do Deckbuilding...</color>");
-
-        // Cenário 1: Pesquisa digitando apenas 1 caractere (Deve ignorar o filtro de nome)
-        Debug.Log("[Filtro] Tentando buscar com o termo 'S' (menos de 2 caracteres)...");
-        var resultadoCurto = _deckManager.FilterCatalog(_catalogoGlobalCompleto, "S", null, null, null, null, null, false);
-        Debug.Log($"[Resultado] Retornou {resultadoCurto.Count} cartas (Filtro de nome ignorado por segurança).");
-
-        // Cenário 2: Pesquisa avançada digitando um nome válido e filtrando por tipo Avatar
-        Debug.Log("[Filtro] Buscando por 'Golem' + Tipo 'Avatar'...");
-        var resultadoAvancado = _deckManager.FilterCatalog(_catalogoGlobalCompleto, "Golem", null, CardType.Avatar, null, null, null, false);
-
-        foreach (var card in resultadoAvancado)
+        List<TcgCardData> meuDeckValido = new List<TcgCardData>();
+        
+        // Loop seguro: Busca os clones diretamente indexados no banco de dados para evitar NullReference
+        for (int i = 0; i < 20; i++)
         {
-            // Corrigido para ler (Rarity)card.meritLevel dinamicamente no log visual
-            Debug.Log($"<color=green>[Encontrado] {card.cardName} | Tipo: {card.cardType} | Raridade: {(Rarity)card.meritLevel}</color>");
-        }
-    }
+            TcgCardData slimeClone = _database.GetCardClone("av_slime");
+            TcgCardData golemClone = _database.GetCardClone("av_golem");
 
-    [ContextMenu("3. Tentar Salvar Deck de Desejos (Sem Possuir as Cartas)")]
-    public void TestWishlistDeckSave()
-    {
-        Debug.Log("<color=orange>[Deckbuilding] Tentando salvar um baralho com cartas não coletadas...</color>");
-
-        if (_catalogoGlobalCompleto == null || _catalogoGlobalCompleto.Count < 3) return;
-
-        // Monta um deck rápido com a lendária "Iara Protetora" que o jogador não possui no inventário
-        List<TcgCardData> deckDesejado = new List<TcgCardData>();
-        for (int i = 0; i < 40; i++)
-        {
-            deckDesejado.Add(_catalogoGlobalCompleto[2]); // Adiciona 40 cópias da Iara
+            // Se o banco falhar por algum motivo, ele usa a instância de segurança da lista local
+            meuDeckValido.Add(slimeClone ?? _catalogoGlobalCompleto[0]);
+            meuDeckValido.Add(golemClone ?? _catalogoGlobalCompleto[1]);
         }
 
         Dictionary<string, CardRestriction> metaRestrictions = new Dictionary<string, CardRestriction>();
 
-        // Tenta salvar o baralho
-        bool sucessoAbsoluto = _deckManager.SaveDeck("Meu Deck Lendário dos Sonhos", deckDesejado, metaRestrictions, out string mensagemAviso);
+        // Conecta o tabuleiro visual (Front-end) aos dados lógicos (Backend) do CombatManager
+        boardUI.SetupBoard(_combatManager.PlayerField, new TcgPlayerField());
 
-        if (!sucessoAbsoluto)
-        {
-            // O sistema barrou o uso em batalha, mas salvou na lista de desejos emitindo o aviso
-            Debug.LogWarning(mensagemAviso);
-            Debug.Log("<color=green>[Interface] UI exibiu Pop-up: 'Deck salvo na lista de desejos com restrições de uso!'</color>");
-        }
+        // Inicializa o duelo real
+        _combatManager.StartDuel(meuDeckValido);
+
+        Debug.Log("<color=green>[Duelo] Inicializado com sucesso! Pronto para simular as invocações nos slots 3D.</color>");
+    }
+
+    [ContextMenu("2. Simular Invocação Visual (Slot 0 e Slot 1)")]
+    public void SimulateVisualSummons()
+    {
+        if (_combatManager == null) return;
+
+        Debug.Log("<color=orange>[Mesa] Invocando um Slime no Slot 0 (Esquerda) e um Golem no Slot 1 (Meio)...</color>");
+
+        TcgCardData slime = _database.GetCardClone("av_slime") ?? _catalogoGlobalCompleto[0];
+        TcgCardData golem = _database.GetCardClone("av_golem") ?? _catalogoGlobalCompleto[1];
+
+        // Executa a invocação lógica que disparará a renderização física na tela 3D
+        _combatManager.PlayerField.SummonAvatar(0, slime);
+        _combatManager.PlayerField.SummonAvatar(1, golem);
     }
 }
