@@ -6,125 +6,93 @@ namespace Tetsuverse.Tcg.UI
 {
     public class TcgBoardUI : MonoBehaviour
     {
-        [Header("Referências do Motor Lógico")]
-        private TcgPlayerField _playerField;
-        private TcgPlayerField _opponentField;
+        [Header("Configuração de Prefabs")]
+        [SerializeField] private GameObject cardVisualPrefab; // O cartão físico 3D que fica deitado no chão
+        [SerializeField] private List<GameObject> monsterPrefabs; // Lista de monstros 3D holográficos
 
-        [Header("Configuração de Prefabs (Front-end)")]
-        [SerializeField] private GameObject avatarPrefab;
-        [SerializeField] private GameObject guardianPrefab;
-
-        [Header("Âncoras de Posição do Tabuleiro 3D")]
-        [Tooltip("Arraste aqui os 3 objetos da cena que demarcam os slots de Avatar do Jogador (Esquerda, Meio, Direita)")]
+        [Header("Âncoras de Posição do Tabuleiro Isométrico")]
         [SerializeField] private Transform[] playerAvatarSlotsAnchors = new Transform[3];
-        [Tooltip("Arraste aqui os 3 objetos da cena que demarcam os slots de Guardião do Jogador")]
-        [SerializeField] private Transform[] playerGuardianSlotsAnchors = new Transform[3];
 
-        [Space]
-        [Tooltip("Arraste aqui os 3 objetos que demarcam os slots de Avatar do Oponente")]
-        [SerializeField] private Transform[] opponentAvatarSlotsAnchors = new Transform[3];
-        [Tooltip("Arraste aqui os 3 objetos que demarcam os slots de Guardião do Oponente")]
-        [SerializeField] private Transform[] opponentGuardianSlotsAnchors = new Transform[3];
+        private readonly Dictionary<int, GameObject> _instantiatedCards = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, GameObject> _instantiatedMonsters = new Dictionary<int, GameObject>();
 
-        [Header("Slot Global Ambiental")]
-        [SerializeField] private Transform terrainSlotAnchor;
-
-        // Dicionários de controle para saber quais objetos físicos estão instanciados na tela no momento
-        private readonly Dictionary<int, GameObject> _instantiatedPlayerAvatars = new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, GameObject> _instantiatedPlayerGuardians = new Dictionary<int, GameObject>();
-        private GameObject _activeTerrainVisual;
-
-        /// <summary>
-        /// Conecta o tabuleiro visual aos dados lógicos que vêm do CombatManager.
-        /// </summary>
-        public void SetupBoard(TcgPlayerField playerField, TcgPlayerField opponentField)
+        public void SetupBoard(TcgPlayerField playerField)
         {
-            _playerField = playerField ?? throw new System.ArgumentNullException(nameof(playerField));
-            _opponentField = opponentField ?? throw new System.ArgumentNullException(nameof(opponentField));
-
-            // Inscreve o visual para escutar as mudanças nos dados do campo do jogador
-            _playerField.OnSlotUpdated += HandlePlayerSlotUpdated;
-            _playerField.OnTerrainUpdated += HandleTerrainUpdated;
-
-            // Limpa o campo visual para garantir um início limpo de partida
-            ClearVisualBoard();
+            playerField.OnSlotUpdated += HandleSlotUpdated;
         }
 
-        private void OnDestroy()
-        {
-            if (_playerField != null)
-            {
-                _playerField.OnSlotUpdated -= HandlePlayerSlotUpdated;
-                _playerField.OnTerrainUpdated -= HandleTerrainUpdated;
-            }
-        }
-
-        /// <summary>
-        /// Responde de forma reativa quando uma carta entra ou sai de um slot do campo lógico.
-        /// </summary>
-        private void HandlePlayerSlotUpdated(int slotIndex, TcgCardData card, CardType cardType)
+        private void HandleSlotUpdated(int slotIndex, TcgCardData card, CardType cardType)
         {
             if (cardType == CardType.Avatar)
             {
-                // Se o slot lógico foi limpo (Carta destruída e enviada ao cemitério)
                 if (card == null)
                 {
-                    DestroyAvatarVisual(slotIndex);
+                    // REGRA 5: Destruição do Avatar e envio ao cemitério visual
+                    ExecuteDestructionVfx(slotIndex);
                 }
                 else
                 {
-                    // Invoca fisicamente a carta na tela na posição da âncora correspondente
-                    SpawnAvatarVisual(slotIndex, card, playerAvatarSlotsAnchors[slotIndex]);
+                    // REGRA 3: Invoca o cartão deitado no chão do pedestal isométrico
+                    SpawnCardAndMonster(slotIndex, card);
                 }
             }
-            // Futuramente expandiremos a mesma reatividade para os Guardiões e Auxiliares vinculados
         }
 
-        private void SpawnAvatarVisual(int slotIndex, TcgCardData card, Transform anchor)
+        private void SpawnCardAndMonster(int slotIndex, TcgCardData card)
         {
-            // Se já existia um Avatar ali (Sacrifício/Tributo), destrói o visual antigo primeiro
-            DestroyAvatarVisual(slotIndex);
+            ClearSlotVisual(slotIndex);
 
-            if (anchor == null || avatarPrefab == null) return;
+            Transform anchor = playerAvatarSlotsAnchors[slotIndex];
+            if (anchor == null || cardVisualPrefab == null) return;
 
-            // Instancia o objeto 3D na cena da Unity
-            GameObject newAvatarVisual = Instantiate(avatarPrefab, anchor.position, anchor.rotation, anchor);
-            _instantiatedPlayerAvatars[slotIndex] = newAvatarVisual;
+            // 1. Instancia o cartão deitado horizontalmente no pedestal (X: 90 para deitar no chão)
+            Quaternion flatRotation = anchor.rotation * Quaternion.Euler(90, 0, 0);
+            GameObject cardVisual = Instantiate(cardVisualPrefab, anchor.position, flatRotation, anchor);
+            _instantiatedCards[slotIndex] = cardVisual;
 
-            // Alerta visual de log
-            Debug.Log($"<color=lime>[UI Tabuleiro] Renderizado com sucesso: '{card.cardName}' no espaço 3D do Slot {slotIndex}!</color>");
-            
-            // Aqui conectaremos o script TcgCardView para pintar os textos de ATK/DEF dinamicamente na carta física
-        }
+            // Alimenta o visor do cartão com os números de ATK/DEF visíveis no chão do tabuleiro
+            var view = cardVisual.GetComponent<TcgCardView>();
+            if (view != null) view.BindCardData(card);
 
-        private void DestroyAvatarVisual(int slotIndex)
-        {
-            if (_instantiatedPlayerAvatars.TryGetValue(slotIndex, out GameObject visualObject))
+            // 2. Projeta o holograma do monstro 3D flutuando logo acima da carta
+            GameObject monsterPrefab = monsterPrefabs.Find(p => p.name == card.cardId);
+            if (monsterPrefab != null)
             {
-                if (visualObject != null) Destroy(visualObject);
-                _instantiatedPlayerAvatars.Remove(slotIndex);
-                Debug.Log($"[UI Tabuleiro] Objeto visual do Slot {slotIndex} removido (Enviado ao cemitério lógico).");
+                Vector3 monsterSpawnPos = anchor.position + new Vector3(0, 0.4f, 0); // Flutua um pouco acima da carta
+                GameObject monsterVisual = Instantiate(monsterPrefab, monsterSpawnPos, anchor.rotation, anchor);
+                _instantiatedMonsters[slotIndex] = monsterVisual;
+                
+                // Efeito rápido de escala ao surgir (Estilo ZZZ)
+                monsterVisual.transform.localScale = Vector3.zero;
+                LeanTween.scale(monsterVisual, Vector3.one, 0.25f).setEaseOutBack(); // Se tiver LeanTween, ou faça via Lerp
             }
         }
 
-        private void HandleTerrainUpdated(TcgCardData terrainCard)
+        private void ExecuteDestructionVfx(int slotIndex)
         {
-            if (_activeTerrainVisual != null) Destroy(_activeTerrainVisual);
-            if (terrainCard == null || terrainSlotAnchor == null) return;
+            // REGRA 5: Efeito de explosão de partículas rápido (Sem enrolação para não cansar o player)
+            if (_instantiatedMonsters.TryGetValue(slotIndex, out GameObject monster))
+            {
+                if (monster != null)
+                {
+                    // Simula sumiço rápido por fumaça/escala antes de deletar da cena
+                    Destroy(monster);
+                }
+            }
+            if (_instantiatedCards.TryGetValue(slotIndex, out GameObject card))
+            {
+                if (card != null) Destroy(card);
+            }
 
-            // Aqui você poderá instanciar partículas ou mudar a iluminação do cenário baseado no elemento
-            Debug.Log($"<color=magenta>[UI Tabuleiro] Alterando o ambiente do cenário 3D para o Terreno: {terrainCard.cardName}</color>");
+            _instantiatedMonsters.Remove(slotIndex);
+            _instantiatedCards.Remove(slotIndex);
+            Debug.Log($"[Visual ➔ Cemitério] Slot {slotIndex} desintegrado e limpo fisicamente da cena.");
         }
 
-        private void ClearVisualBoard()
+        private void ClearSlotVisual(int slotIndex)
         {
-            for (int i = 0; i < 3; i++)
-            {
-                DestroyAvatarVisual(i);
-                if (_instantiatedPlayerGuardians.TryGetValue(i, out GameObject guard)) if (guard != null) Destroy(guard);
-            }
-            _instantiatedPlayerGuardians.Clear();
-            if (_activeTerrainVisual != null) Destroy(_activeTerrainVisual);
+            if (_instantiatedCards.TryGetValue(slotIndex, out GameObject c)) if (c != null) Destroy(c);
+            if (_instantiatedMonsters.TryGetValue(slotIndex, out GameObject m)) if (m != null) Destroy(m);
         }
     }
 }
