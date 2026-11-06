@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Tetsuverse.Tcg.Combat
 {
-    public class TcgCombatManager
+    public partial class TcgCombatManager
     {
         private readonly TcgTurnSystem _turnSystem;
         private readonly TcgPlayerField _playerField;
